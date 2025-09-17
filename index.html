@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Friendly Local ChatGPT</title>
+  <style>
+    /* ===== Base Styles ===== */
+    * {
+      box-sizing: border-box;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      margin: 0;
+      display: flex;
+      height: 100vh;
+      background: var(--bg-main);
+      color: var(--text-color);
+    }
+
+    /* ===== Theme Variables ===== */
+    :root {
+      --bg-main: #f9f9fb;
+      --bg-secondary: #ffffff;
+      --bg-chat-bot: #e4e6ef;
+      --bg-chat-user: #4b74f2;
+      --bg-sidebar: #1f1f28;
+      --bg-sidebar-item: #2b2b36;
+      --bg-sidebar-hover: #3a3a45;
+      --border-color: #ddd;
+      --text-color: #333;
+      --text-color-light: #fff;
+    }
+
+    body.dark {
+      --bg-main: #181a1f;
+      --bg-secondary: #1f1f28;
+      --bg-chat-bot: #2b2b36;
+      --bg-chat-user: #4b74f2;
+      --bg-sidebar: #141419;
+      --bg-sidebar-item: #2b2b36;
+      --bg-sidebar-hover: #3a3a45;
+      --border-color: #333;
+      --text-color: #eaeaea;
+      --text-color-light: #fff;
+    }
+
+    /* ===== Sidebar / Library ===== */
+    #library {
+      width: 240px;
+      background: var(--bg-sidebar);
+      color: var(--text-color-light);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      border-right: 1px solid var(--border-color);
+      overflow-y: auto;
+      border-top-right-radius: 20px;
+      border-bottom-right-radius: 20px;
+    }
+
+    #library h3 {
+      margin: 0 0 15px;
+      font-size: 1.2em;
+      font-weight: 500;
+    }
+
+    #library ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    #library li {
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95em;
+      margin-bottom: 8px;
+      background: var(--bg-sidebar-item);
+      transition: background 0.3s ease;
+    }
+
+    #library li.active {
+      background: #4b74f2;
+      font-weight: bold;
+    }
+
+    #library li:hover {
+      background: var(--bg-sidebar-hover);
+    }
+
+    #library button {
+      background: transparent;
+      border: none;
+      color: #bbb;
+      cursor: pointer;
+      padding: 0 5px;
+      font-size: 0.8em;
+    }
+
+    #addChatBtn {
+      background: #4b74f2;
+      color: white;
+      border: none;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 0.9em;
+      cursor: pointer;
+      margin-bottom: 15px;
+    }
+
+    #addChatBtn:hover {
+      background: #3a5dd8;
+    }
+
+    /* ===== Chat Area ===== */
+    #chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: var(--bg-main);
+      border-top-left-radius: 20px;
+      border-bottom-left-radius: 20px;
+    }
+
+    header {
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      border-top-left-radius: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #chatTitle {
+      font-size: 1.2em;
+      font-weight: 600;
+      color: var(--text-color);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    header button {
+      background: #f56c6c;
+      border: none;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-size: 0.9em;
+    }
+
+    header button:hover {
+      background: #d84d4d;
+    }
+
+    /* Settings button */
+    #settingsBtn {
+      background: transparent;
+      color: var(--text-color);
+      font-size: 1.2em;
+      padding: 6px 10px;
+      cursor: pointer;
+      border: none;
+      border-radius: 50%;
+    }
+
+    #settingsBtn:hover {
+      background: var(--bg-chat-bot);
+    }
+
+    main {
+      flex-grow: 1;
+      padding: 1rem;
+      background: var(--bg-main);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+
+    /* ===== Chat Bubbles ===== */
+    .msg {
+      max-width: 75%;
+      padding: 12px 16px;
+      border-radius: 20px;
+      line-height: 1.5;
+      font-size: 0.95em;
+      word-wrap: break-word;
+    }
+
+    .user {
+      background: var(--bg-chat-user);
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .bot {
+      background: var(--bg-chat-bot);
+      color: var(--text-color);
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* ===== Footer / Input ===== */
+    footer {
+      padding: 1rem;
+      background: var(--bg-secondary);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom-left-radius: 20px;
+    }
+
+    footer input[type=text] {
+      flex-grow: 1;
+      padding: 10px 14px;
+      border-radius: 20px;
+      border: 1px solid var(--border-color);
+      outline: none;
+      font-size: 0.95em;
+      background: var(--bg-main);
+      color: var(--text-color);
+    }
+
+    footer input[type=text]:focus {
+      border-color: #4b74f2;
+    }
+
+    footer select {
+      padding: 8px 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-main);
+      color: var(--text-color);
+      font-size: 0.9em;
+    }
+
+    footer button {
+      background: #4b74f2;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.9em;
+    }
+
+    footer button:hover {
+      background: #3a5dd8;
+    }
+
+    /* ===== Scrollbar ===== */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #bbb;
+      border-radius: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    /* ===== Settings Panel ===== */
+    #settingsPanel {
+      position: fixed;
+      top: 60px;
+      right: 20px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 15px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      display: none;
+      z-index: 100;
+    }
+
+    #settingsPanel label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.95em;
+      color: var(--text-color);
+      cursor: pointer;
+    }
+
+    #settingsPanel input[type=checkbox] {
+      width: 40px;
+      height: 20px;
+      appearance: none;
+      background: #ccc;
+      border-radius: 20px;
+      position: relative;
+      outline: none;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    #settingsPanel input[type=checkbox]:checked {
+      background: #4b74f2;
+    }
+
+    #settingsPanel input[type=checkbox]::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s ease;
+    }
+
+    #settingsPanel input[type=checkbox]:checked::after {
+      transform: translateX(20px);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== Sidebar ===== -->
+<div id="library">
+  <h3>Library</h3>
+  <button id="addChatBtn">+ New Chat</button>
+  <ul id="chatList"></ul>
+</div>
+
+<!-- ===== Chat Area ===== -->
+<div id="chat-container">
+  <header>
+    <div id="chatTitle">Untitled Chat</div>
+    <div class="header-actions">
+      <button id="clearBtn" style="background:#ffa502;">Clear</button>
+      <button id="deleteChatBtn">Delete</button>
+      <button id="settingsBtn">⚙️</button>
+    </div>
+  </header>
+
+  <main id="chat"></main>
+
+  <footer>
+    <input id="input" type="text" placeholder="Type a message..." autocomplete="off" />
+    <select id="modelSelect">
+      <option value="gpt-3.5">GPT-3.5</option>
+      <option value="gpt-4">GPT-4</option>
+    </select>
+    <button id="sendBtn">Send</button>
+  </footer>
+</div>
+
+<!-- ===== Settings Panel ===== -->
+<div id="settingsPanel">
+  <label>
+    Dark Mode
+    <input type="checkbox" id="themeToggle">
+  </label>
+</div>
+
+<script>
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const deleteChatBtn = document.getElementById('deleteChatBtn');
+  const modelSelect = document.getElementById('modelSelect');
+  const addChatBtn = document.getElementById('addChatBtn');
+  const chatListEl = document.getElementById('chatList');
+  const chatTitleEl = document.getElementById('chatTitle');
+
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsPanel = document.getElementById('settingsPanel');
+  const themeToggle = document.getElementById('themeToggle');
+
+  // ===== LocalStorage Setup =====
+  let allChats = JSON.parse(localStorage.getItem('chatLibrary') || '[]');
+  let activeChatId = localStorage.getItem('activeChatId');
+  let darkMode = JSON.parse(localStorage.getItem('darkMode') || 'false');
+
+  // ===== Theme Handling =====
+  function applyTheme() {
+    if (darkMode) {
+      document.body.classList.add('dark');
+      themeToggle.checked = true;
+    } else {
+      document.body.classList.remove('dark');
+      themeToggle.checked = false;
+    }
+  }
+
+  themeToggle.addEventListener('change', () => {
+    darkMode = themeToggle.checked;
+    localStorage.setItem('darkMode', darkMode);
+    applyTheme();
+  });
+
+  // ===== Settings Menu Toggle =====
+  settingsBtn.addEventListener('click', () => {
+    settingsPanel.style.display = settingsPanel.style.display === 'block' ? 'none' : 'block';
+  });
+
+  // Close settings when clicking outside
+  window.addEventListener('click', (e) => {
+    if (!settingsPanel.contains(e.target) && e.target !== settingsBtn) {
+      settingsPanel.style.display = 'none';
+    }
+  });
+
+  // ===== Helper Functions =====
+  function saveData() {
+    localStorage.setItem('chatLibrary', JSON.stringify(allChats));
+    localStorage.setItem('activeChatId', activeChatId);
+  }
+
+  function createNewChat(title = "New Chat") {
+    const newChat = {
+      id: Date.now().toString(),
+      title,
+      messages: []
+    };
+    allChats.push(newChat);
+    activeChatId = newChat.id;
+    saveData();
+    renderLibrary();
+    renderChat();
+  }
+
+  function getActiveChat() {
+    return allChats.find(c => c.id === activeChatId);
+  }
+
+  function deleteChat(id) {
+    allChats = allChats.filter(c => c.id !== id);
+    if (activeChatId === id) {
+      activeChatId = allChats.length ? allChats[0].id : null;
+    }
+    saveData();
+    renderLibrary();
+    renderChat();
+  }
+
+  function renderLibrary() {
+    chatListEl.innerHTML = '';
+    allChats.forEach(chat => {
+      const li = document.createElement('li');
+      li.textContent = chat.title;
+      li.className = chat.id === activeChatId ? 'active' : '';
+      li.onclick = () => {
+        activeChatId = chat.id;
+        saveData();
+        renderLibrary();
+        renderChat();
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.textContent = 'x';
+      delBtn.title = 'Delete chat';
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        deleteChat(chat.id);
+      };
+
+      li.appendChild(delBtn);
+      chatListEl.appendChild(li);
+    });
+  }
+
+  function renderChat() {
+    chatEl.innerHTML = '';
+    const activeChat = getActiveChat();
+    if (!activeChat) {
+      chatTitleEl.textContent = "No Active Chat";
+      return;
+    }
+
+    chatTitleEl.textContent = activeChat.title;
+    activeChat.messages.forEach(msg => {
+      const div = document.createElement('div');
+      div.className = `msg ${msg.role}`;
+      div.textContent = msg.content;
+      chatEl.appendChild(div);
+    });
+
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  // ===== Chat Actions =====
+  function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text || !activeChatId) return;
+
+    const activeChat = getActiveChat();
+
+    // Rename chat based on first message
+    if (activeChat.messages.length === 0) {
+      const newTitle = text.length > 20 ? text.slice(0, 20) + "..." : text;
+      activeChat.title = newTitle;
+    }
+
+    // Add user message
+    activeChat.messages.push({ role: 'user', content: text });
+    renderChat();
+    saveData();
+    renderLibrary();
+    inputEl.value = '';
+
+    // Simulate bot typing
+    const botMsg = { role: 'bot', content: '...' };
+    activeChat.messages.push(botMsg);
+    renderChat();
+    saveData();
+
+    setTimeout(() => {
+      botMsg.content = `Echo (${modelSelect.value}): ` + text.split('').reverse().join('');
+      renderChat();
+      saveData();
+    }, 800);
+  }
+
+  clearBtn.addEventListener('click', () => {
+    const activeChat = getActiveChat();
+    if (activeChat) {
+      activeChat.messages = [];
+      activeChat.title = "New Chat";
+      saveData();
+      renderChat();
+      renderLibrary();
+    }
+  });
+
+  deleteChatBtn.addEventListener('click', () => {
+    if (activeChatId) {
+      if (confirm('Delete this chat?')) {
+        deleteChat(activeChatId);
+      }
+    }
+  });
+
+  sendBtn.addEventListener('click', sendMessage);
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  addChatBtn.addEventListener('click', () => {
+    createNewChat();
+  });
+
+  // ===== Initialize App =====
+  applyTheme();
+  if (!activeChatId) {
+    createNewChat('My First Chat');
+  } else {
+    renderLibrary();
+    renderChat();
+  }
+</script>
+
+</body>
+</html>
